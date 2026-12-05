@@ -11,18 +11,21 @@ import {DateScroller} from './components/DateScroller';
 import {FoodDiaryView} from './components/FoodDiaryView';
 import {HealthView} from './components/HealthView';
 import {HydrationView} from './components/HydrationView';
-import {IOSHomeScreenNotice} from './components/IOSHomeScreenNotice';
 import {LogMealSheet} from './components/LogMealSheet';
 import {OfflineIndicator} from './components/PWAInstallButton';
 import {SettingsView} from './components/SettingsView';
 import {SummaryView} from './components/SummaryView';
 import {WaterReminderBanner} from './components/WaterReminderBanner';
+import {WebInstallGate} from './components/WebInstallGate';
 import {WelcomeOnboarding} from './components/WelcomeOnboarding';
 import {useFirebaseAuth} from './contexts/FirebaseContext';
 import {useNourishStore} from './hooks/useNourishStore';
+import {usePWAInstall} from './hooks/usePWA';
 import {useTheme} from './hooks/useTheme';
 import type {AppTab, MealType} from './types/nutrition';
 import {formatHourLabel, formatWaterAmount, getTodayKey} from './utils/date';
+
+const DESKTOP_PREVIEW_STORAGE_KEY = 'nourish_desktop_preview_v1';
 
 const NAV_ITEMS: Array<{
   key: AppTab;
@@ -45,7 +48,38 @@ function getDefaultMealSlot(): MealType {
 }
 
 export default function App() {
-  const {theme, setTheme} = useTheme();
+  const {theme, setTheme, toggleTheme} = useTheme();
+  const pwa = usePWAInstall();
+  const [desktopPreviewEnabled, setDesktopPreviewEnabled] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return window.sessionStorage.getItem(DESKTOP_PREVIEW_STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const canAccessApp = pwa.isStandalone || (pwa.isDesktop && desktopPreviewEnabled);
+
+  const handleEnterDesktopPreview = useCallback(() => {
+    if (!pwa.isDesktop) return;
+    setDesktopPreviewEnabled(true);
+    try {
+      window.sessionStorage.setItem(DESKTOP_PREVIEW_STORAGE_KEY, '1');
+    } catch {
+      // Ignore storage errors
+    }
+  }, [pwa.isDesktop]);
+
+  const handleExitDesktopPreview = useCallback(() => {
+    setDesktopPreviewEnabled(false);
+    try {
+      window.sessionStorage.removeItem(DESKTOP_PREVIEW_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
   const {user, authBusy, authError, signInWithGoogle} = useFirebaseAuth();
   const {
     state,
@@ -140,7 +174,7 @@ export default function App() {
   }, [markReminderNotified, state.waterSettings.unit, todayWaterRemainingMl]);
 
   useEffect(() => {
-    if (!state.profile.onboardingCompleted) return;
+    if (!canAccessApp || !state.profile.onboardingCompleted) return;
     const interval = window.setInterval(() => {
       const now = Date.now();
       setNowTick(now);
@@ -166,7 +200,7 @@ export default function App() {
     }, 15000);
 
     return () => window.clearInterval(interval);
-  }, [fireWaterNotification, state.profile.onboardingCompleted, state.waterSettings]);
+  }, [canAccessApp, fireWaterNotification, state.profile.onboardingCompleted, state.waterSettings]);
 
   const nextReminderText = useMemo(() => {
     const ws = state.waterSettings;
@@ -206,12 +240,49 @@ export default function App() {
     setLogSheetOpen(true);
   };
 
+  if (!canAccessApp) {
+    return (
+      <>
+        <WebInstallGate
+          isIOS={pwa.isIOS}
+          isIOSInAppBrowser={pwa.isIOSInAppBrowser}
+          isIOSThirdPartyBrowser={pwa.isIOSThirdPartyBrowser}
+          isAndroid={pwa.isAndroid}
+          isAndroidInAppBrowser={pwa.isAndroidInAppBrowser}
+          isDesktop={pwa.isDesktop}
+          isInstallable={pwa.isInstallable}
+          justInstalled={pwa.justInstalled}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          onPromptInstall={pwa.promptInstall}
+          onEnterDesktopPreview={handleEnterDesktopPreview}
+        />
+        <OfflineIndicator />
+      </>
+    );
+  }
+
+  const showDesktopPreviewBar = pwa.isDesktop && !pwa.isStandalone && desktopPreviewEnabled;
+
   if (!state.profile.onboardingCompleted) {
     return (
       <div className="min-h-dvh bg-[#F2F2F7] dark:bg-[#000000] transition-colors">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
-          <IOSHomeScreenNotice />
-        </div>
+        {showDesktopPreviewBar && (
+          <div className="bg-white/95 dark:bg-[#1C1C1E]/95 border-b border-slate-900/[0.06] dark:border-white/[0.08]">
+            <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-3 text-xs">
+              <span className="text-[#4B5563] dark:text-[#9CA3AF]">
+                Desktop Preview · Mobile visitors must install Nourish to their Home Screen
+              </span>
+              <button
+                type="button"
+                onClick={handleExitDesktopPreview}
+                className="font-semibold text-[#E11D48] dark:text-[#FF375F] hover:underline whitespace-nowrap cursor-pointer"
+              >
+                View Install Guide
+              </button>
+            </div>
+          </div>
+        )}
         <WelcomeOnboarding
           initialProfile={state.profile}
           signedInEmail={user?.email ?? null}
@@ -236,6 +307,24 @@ export default function App() {
 
   return (
     <div className="min-h-dvh bg-[#F2F2F7] dark:bg-[#000000] text-[#111827] dark:text-[#F9FAFB] flex flex-col transition-colors">
+      {showDesktopPreviewBar && (
+        <div className="bg-white/95 dark:bg-[#1C1C1E]/95 border-b border-slate-900/[0.06] dark:border-white/[0.08]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center justify-between gap-3 text-xs">
+            <span className="text-[#4B5563] dark:text-[#9CA3AF]">
+              Desktop Preview · Mobile browsers on iOS &amp; Android open the Home Screen install
+              guide
+            </span>
+            <button
+              type="button"
+              onClick={handleExitDesktopPreview}
+              className="font-semibold text-[#E11D48] dark:text-[#FF375F] hover:underline whitespace-nowrap cursor-pointer"
+            >
+              View Install Guide
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Desktop 3-Zone Top Bar + Compact Mobile Sticky Header */}
       <header className="sticky top-0 z-30 bg-[#F2F2F7]/90 dark:bg-[#000000]/90 backdrop-blur-md border-b border-slate-900/[0.06] dark:border-white/[0.08] pt-safe">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-13 md:h-16 flex items-center justify-between gap-8">
@@ -291,8 +380,6 @@ export default function App() {
       </header>
 
       <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-24 md:pb-12 space-y-5">
-        <IOSHomeScreenNotice />
-
         {activeTab === 'settings' ? (
           <div>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#111827] dark:text-[#F9FAFB]">

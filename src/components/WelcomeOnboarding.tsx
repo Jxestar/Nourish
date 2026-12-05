@@ -5,8 +5,10 @@ import {
   Check,
   Droplets,
   Flame,
+  Github,
   Loader2,
   Scale,
+  ShieldCheck,
   Sparkles,
   Target,
 } from 'lucide-react';
@@ -338,8 +340,26 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
               </h1>
               <p className="text-sm sm:text-base text-[#6B7280] dark:text-[#9CA3AF]">
                 Share your age, height, weight, and goal. Our AI dietitian calculates personalized
-                daily calories, macronutrients, and hydration goals stored privately on your device.
+                daily calories, macronutrients, and hydration goals.
               </p>
+              <div className="pt-1 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[#4B5563] dark:text-[#D1D5DB]">
+                <span className="inline-flex items-center gap-1.5 font-medium">
+                  <ShieldCheck className="w-4 h-4 text-[#059669] dark:text-emerald-400 shrink-0" />
+                  <span>
+                    100% completely free &amp; open source · We do not store your data — your data
+                    is saved locally on your device.
+                  </span>
+                </span>
+                <a
+                  href="https://github.com/Jxestar/Nourish"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-semibold text-[#111827] dark:text-white hover:text-[#E11D48] dark:hover:text-[#FF375F] transition-colors"
+                >
+                  <Github className="w-3.5 h-3.5" />
+                  <span>View on GitHub</span>
+                </a>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
