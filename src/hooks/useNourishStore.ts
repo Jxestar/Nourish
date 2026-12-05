@@ -15,7 +15,6 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import {useFirebaseAuth} from '../contexts/FirebaseContext';
-import {FOOD_DATABASE} from '../data/foodDatabase';
 import {db, handleFirestoreError, OperationType} from '../firebase';
 import type {
   CalculatedNutritionPlan,
@@ -28,7 +27,6 @@ import type {
   WaterEntry,
   WaterReminderSettings,
 } from '../types/nutrition';
-import {generateSampleAppleHealthMetrics} from '../utils/appleHealthParser';
 import {getTodayKey} from '../utils/date';
 import {
   sanitizeDateKey,
@@ -68,108 +66,12 @@ function createDefaultProfile(): UserProfile {
 }
 
 function createInitialState(): NourishState {
-  const today = getTodayKey();
-  const now = new Date();
-  const morningIso = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 8, 25).toISOString();
-  const midMorningIso = new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate(),
-    10,
-    40,
-  ).toISOString();
-  const lunchIso = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 50).toISOString();
-
   return {
-    version: 2,
+    version: 3,
     profile: createDefaultProfile(),
-    foodEntries: [
-      {
-        id: makeId('meal'),
-        date: today,
-        mealType: 'breakfast',
-        name: 'Greek Yogurt & Berry Bowl',
-        servingLabel: '1 bowl (260 g)',
-        calories: 235,
-        protein: 21.5,
-        carbs: 26.4,
-        fat: 4.5,
-        fiber: 3.8,
-        source: 'search',
-        timestamp: morningIso,
-      },
-      {
-        id: makeId('meal'),
-        date: today,
-        mealType: 'breakfast',
-        name: 'Iced Oat Milk Latte',
-        servingLabel: '12 fl oz',
-        calories: 135,
-        protein: 3.5,
-        carbs: 18.2,
-        fat: 5.2,
-        fiber: 1.5,
-        source: 'search',
-        timestamp: morningIso,
-      },
-      {
-        id: makeId('meal'),
-        date: today,
-        mealType: 'lunch',
-        name: 'Mediterranean Grilled Chicken Bowl',
-        servingLabel: '1 bowl (410 g)',
-        calories: 540,
-        protein: 44.2,
-        carbs: 49.5,
-        fat: 18.2,
-        fiber: 8.6,
-        source: 'search',
-        timestamp: lunchIso,
-      },
-      {
-        id: makeId('meal'),
-        date: today,
-        mealType: 'snacks',
-        name: 'Raw Roasted Almonds',
-        servingLabel: '1 oz (28 g)',
-        calories: 164,
-        protein: 6,
-        carbs: 6.1,
-        fat: 14.2,
-        fiber: 3.5,
-        source: 'search',
-        timestamp: midMorningIso,
-      },
-    ],
-    favorites: [
-      FOOD_DATABASE[4],
-      FOOD_DATABASE[35],
-      FOOD_DATABASE[34],
-      FOOD_DATABASE[48],
-    ].filter(Boolean),
-    waterEntries: [
-      {
-        id: makeId('water'),
-        date: today,
-        amountMl: 350,
-        label: 'Morning glass',
-        timestamp: morningIso,
-      },
-      {
-        id: makeId('water'),
-        date: today,
-        amountMl: 500,
-        label: 'Water bottle',
-        timestamp: midMorningIso,
-      },
-      {
-        id: makeId('water'),
-        date: today,
-        amountMl: 250,
-        label: 'With lunch',
-        timestamp: lunchIso,
-      },
-    ],
+    foodEntries: [],
+    favorites: [],
+    waterEntries: [],
     waterSettings: {
       enabled: true,
       intervalMinutes: 60,
@@ -180,7 +82,7 @@ function createInitialState(): NourishState {
       lastNotifiedAt: Date.now(),
       snoozedUntil: null,
     },
-    healthMetrics: generateSampleAppleHealthMetrics(today),
+    healthMetrics: {},
     goals: {
       dailyCalories: 2150,
       proteinG: 150,
@@ -191,6 +93,15 @@ function createInitialState(): NourishState {
   };
 }
 
+const LEGACY_SEED_FOOD_NAMES = new Set([
+  'Greek Yogurt & Berry Bowl',
+  'Iced Oat Milk Latte',
+  'Mediterranean Grilled Chicken Bowl',
+  'Raw Roasted Almonds',
+]);
+
+const LEGACY_SEED_WATER_LABELS = new Set(['Morning glass', 'Water bottle', 'With lunch']);
+
 function loadState(): NourishState {
   if (typeof window === 'undefined') return createInitialState();
   try {
@@ -198,22 +109,49 @@ function loadState(): NourishState {
     if (!raw) return createInitialState();
     const parsed = JSON.parse(raw) as Partial<NourishState>;
     const fallback = createInitialState();
+    const isLegacySeedVersion = !parsed.version || parsed.version < 3;
+
+    let foodEntries = Array.isArray(parsed.foodEntries) ? parsed.foodEntries : [];
+    let waterEntries = Array.isArray(parsed.waterEntries) ? parsed.waterEntries : [];
+    let healthMetrics =
+      parsed.healthMetrics && typeof parsed.healthMetrics === 'object'
+        ? parsed.healthMetrics
+        : {};
+
+    // Cleanly remove untouched v1/v2 demo seed entries on upgrade without touching user logs
+    if (isLegacySeedVersion) {
+      if (
+        foodEntries.length > 0 &&
+        foodEntries.every((f) => LEGACY_SEED_FOOD_NAMES.has(f.name) && f.source === 'search')
+      ) {
+        foodEntries = [];
+      }
+      if (
+        waterEntries.length > 0 &&
+        waterEntries.every((w) => LEGACY_SEED_WATER_LABELS.has(w.label))
+      ) {
+        waterEntries = [];
+      }
+      const cleanedHealth: Record<string, HealthDayMetrics> = {};
+      for (const [k, v] of Object.entries(healthMetrics)) {
+        if (v && v.source !== 'sample') {
+          cleanedHealth[k] = v;
+        }
+      }
+      healthMetrics = cleanedHealth;
+    }
+
     return {
-      version: 2,
+      version: 3,
       profile: {
         ...fallback.profile,
         ...(parsed.profile ?? {}),
       },
-      foodEntries: Array.isArray(parsed.foodEntries) ? parsed.foodEntries : fallback.foodEntries,
-      favorites: Array.isArray(parsed.favorites) ? parsed.favorites : fallback.favorites,
-      waterEntries: Array.isArray(parsed.waterEntries)
-        ? parsed.waterEntries
-        : fallback.waterEntries,
+      foodEntries,
+      favorites: Array.isArray(parsed.favorites) ? parsed.favorites : [],
+      waterEntries,
       waterSettings: {...fallback.waterSettings, ...(parsed.waterSettings ?? {})},
-      healthMetrics:
-        parsed.healthMetrics && typeof parsed.healthMetrics === 'object'
-          ? parsed.healthMetrics
-          : fallback.healthMetrics,
+      healthMetrics,
       goals: {...fallback.goals, ...(parsed.goals ?? {})},
     };
   } catch {
@@ -620,26 +558,25 @@ export function useNourishStore() {
             dailyGoalMl: plan.dailyWaterMl,
           }
         : prev.waterSettings;
-      const nextTodayHealth: HealthDayMetrics = {
-        date: today,
-        activeCalories: existingToday?.activeCalories ?? 450,
-        steps: existingToday?.steps ?? 8200,
-        weightKg: profileData.weightKg,
-        restingHeartRate: existingToday?.restingHeartRate ?? 60,
-        sleepHours: existingToday?.sleepHours ?? 7.5,
-        source: existingToday?.source ?? 'manual',
-        lastSyncedAt: new Date().toISOString(),
-      };
+      const nextTodayHealth: HealthDayMetrics | null = existingToday
+        ? {
+            ...existingToday,
+            weightKg: profileData.weightKg,
+            lastSyncedAt: new Date().toISOString(),
+          }
+        : null;
 
       setState((curr) => ({
         ...curr,
         profile: nextProfile,
         goals: nextGoals,
         waterSettings: nextWaterSettings,
-        healthMetrics: {
-          ...curr.healthMetrics,
-          [today]: nextTodayHealth,
-        },
+        healthMetrics: nextTodayHealth
+          ? {
+              ...curr.healthMetrics,
+              [today]: nextTodayHealth,
+            }
+          : curr.healthMetrics,
       }));
 
       void syncUserAccountFields({
@@ -647,7 +584,9 @@ export function useNourishStore() {
         goals: nextGoals,
         waterSettings: nextWaterSettings,
       });
-      void syncHealthDayDoc(nextTodayHealth);
+      if (nextTodayHealth) {
+        void syncHealthDayDoc(nextTodayHealth);
+      }
     },
     [syncHealthDayDoc, syncUserAccountFields],
   );
