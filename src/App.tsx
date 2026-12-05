@@ -18,6 +18,7 @@ import {SettingsView} from './components/SettingsView';
 import {SummaryView} from './components/SummaryView';
 import {WaterReminderBanner} from './components/WaterReminderBanner';
 import {WelcomeOnboarding} from './components/WelcomeOnboarding';
+import {useFirebaseAuth} from './contexts/FirebaseContext';
 import {useNourishStore} from './hooks/useNourishStore';
 import {useTheme} from './hooks/useTheme';
 import type {AppTab, MealType} from './types/nutrition';
@@ -45,8 +46,11 @@ function getDefaultMealSlot(): MealType {
 
 export default function App() {
   const {theme, setTheme} = useTheme();
+  const {user, authBusy, authError, signInWithGoogle} = useFirebaseAuth();
   const {
     state,
+    cloudSyncStatus,
+    fatalFirestoreError,
     applyOnboardingPlan,
     skipOnboarding,
     reopenOnboarding,
@@ -66,6 +70,10 @@ export default function App() {
     importBackupJSON,
     resetAllData,
   } = useNourishStore();
+
+  if (fatalFirestoreError) {
+    throw fatalFirestoreError;
+  }
 
   const [activeTab, setActiveTab] = useState<AppTab>('summary');
   const [selectedDate, setSelectedDate] = useState<string>(() => getTodayKey());
@@ -206,6 +214,12 @@ export default function App() {
         </div>
         <WelcomeOnboarding
           initialProfile={state.profile}
+          signedInEmail={user?.email ?? null}
+          authBusy={authBusy}
+          authError={authError}
+          onSignInWithGoogle={() => {
+            void signInWithGoogle();
+          }}
           onComplete={(profileData, plan) => {
             applyOnboardingPlan(profileData, plan);
             setActiveTab('summary');
@@ -357,6 +371,7 @@ export default function App() {
             goals={state.goals}
             foodEntries={state.foodEntries}
             waterEntries={state.waterEntries}
+            cloudSyncStatus={cloudSyncStatus}
             theme={theme}
             onSetTheme={setTheme}
             onMergeHealthMap={mergeHealthMetricsMap}

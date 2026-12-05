@@ -20,6 +20,10 @@ import type {
 
 interface WelcomeOnboardingProps {
   initialProfile: UserProfile;
+  signedInEmail?: string | null;
+  authBusy?: boolean;
+  authError?: string | null;
+  onSignInWithGoogle?: () => void;
   onComplete: (
     profile: Omit<UserProfile, 'onboardingCompleted'>,
     plan?: CalculatedNutritionPlan,
@@ -79,6 +83,10 @@ const SEX_OPTIONS: Array<{key: BiologicalSex; label: string}> = [
 
 export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
   initialProfile,
+  signedInEmail,
+  authBusy,
+  authError,
+  onSignInWithGoogle,
   onComplete,
   onSkip,
 }) => {
@@ -269,14 +277,34 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
         <span className="font-display text-xl font-extrabold tracking-tight text-[#111827] dark:text-white">
           Nourish
         </span>
-        <button
-          type="button"
-          onClick={onSkip}
-          className="min-h-[44px] px-3 text-xs font-semibold text-[#6B7280] dark:text-[#9CA3AF] hover:text-[#111827] dark:hover:text-white transition-colors cursor-pointer"
-        >
-          Skip for now
-        </button>
+        <div className="flex items-center gap-2">
+          {!signedInEmail && onSignInWithGoogle && (
+            <button
+              type="button"
+              disabled={authBusy}
+              onClick={onSignInWithGoogle}
+              className="min-h-[44px] px-3.5 rounded-xl bg-white dark:bg-[#1C1C1E] border border-slate-900/[0.08] dark:border-white/[0.1] text-xs font-semibold text-[#111827] dark:text-white hover:bg-slate-50 dark:hover:bg-[#2C2C2E] transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap"
+            >
+              {authBusy ? 'Signing in...' : 'Sign in with Google'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onSkip}
+            className="min-h-[44px] px-3 text-xs font-semibold text-[#6B7280] dark:text-[#9CA3AF] hover:text-[#111827] dark:hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+          >
+            Skip for now
+          </button>
+        </div>
       </header>
+
+      {authError && (
+        <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-2">
+          <p role="alert" className="text-xs font-medium text-[#DC2626] dark:text-rose-400">
+            {authError}
+          </p>
+        </div>
+      )}
 
       <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-14">
         {step === 1 ? (

@@ -1,8 +1,11 @@
 import React, {useRef, useState} from 'react';
 import {
   Activity,
+  Cloud,
   Download,
   FileSpreadsheet,
+  Loader2,
+  LogOut,
   Moon,
   RotateCcw,
   Sparkles,
@@ -10,6 +13,8 @@ import {
   Upload,
   User,
 } from 'lucide-react';
+import {useFirebaseAuth} from '../contexts/FirebaseContext';
+import type {CloudSyncStatus} from '../hooks/useNourishStore';
 import type {ThemeMode} from '../hooks/useTheme';
 import type {
   FitnessGoal,
@@ -39,6 +44,7 @@ interface SettingsViewProps {
   goals: NutritionGoals;
   foodEntries: FoodEntry[];
   waterEntries: WaterEntry[];
+  cloudSyncStatus: CloudSyncStatus;
   theme: ThemeMode;
   onSetTheme: (mode: ThemeMode) => void;
   onMergeHealthMap: (days: Record<string, HealthDayMetrics>) => void;
@@ -65,6 +71,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   goals,
   foodEntries,
   waterEntries,
+  cloudSyncStatus,
   theme,
   onSetTheme,
   onMergeHealthMap,
@@ -73,6 +80,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onImportBackup,
   onResetData,
 }) => {
+  const {user, authReady, authBusy, authError, signInWithGoogle, signOutUser} = useFirebaseAuth();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const backupInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -366,8 +374,98 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </section>
         </div>
 
-        {/* Right Column: Appearance Theme Switcher + iOS Install & Local Data */}
+        {/* Right Column: Cloud Sync Account + Appearance Theme Switcher + iOS Install & Local Data */}
         <div className="lg:col-span-5 space-y-5">
+          {/* Cloud Sync & Google Account */}
+          <section
+            aria-label="Cloud Sync Account"
+            className="bg-white dark:bg-[#1C1C1E] rounded-3xl border border-slate-900/[0.06] dark:border-white/[0.08] p-5 sm:p-6 space-y-4"
+          >
+            <div>
+              <div className="flex items-center gap-2 text-xs font-medium text-[#0284C7] dark:text-[#38BDF8]">
+                <Cloud className="w-4 h-4" />
+                <span>Firebase Cloud Sync</span>
+              </div>
+              <h2 className="text-base font-bold text-[#111827] dark:text-white mt-0.5">
+                {user ? 'Synced Account' : 'Sync Across Devices'}
+              </h2>
+              <p className="text-xs text-[#6B7280] dark:text-[#9CA3AF] mt-0.5">
+                {user
+                  ? cloudSyncStatus === 'syncing'
+                    ? 'Syncing your nutrition, hydration, and Apple Health logs...'
+                    : 'Your meals, water logs, goals, and Apple Health imports are backed up privately in real time.'
+                  : 'Sign in with Google to back up and sync your daily nutrition, hydration, and Apple Health metrics across devices.'}
+              </p>
+            </div>
+
+            {!authReady ? (
+              <div className="min-h-[44px] flex items-center gap-2 text-xs text-[#6B7280] dark:text-[#9CA3AF]">
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>Checking account...</span>
+              </div>
+            ) : user ? (
+              <div className="space-y-3">
+                <div className="rounded-2xl bg-[#F2F2F7] dark:bg-[#2C2C2E] p-3.5 flex items-center gap-3">
+                  {user.photoURL ? (
+                    <img
+                      src={user.photoURL}
+                      alt={user.displayName || 'Account avatar'}
+                      referrerPolicy="no-referrer"
+                      className="w-10 h-10 rounded-full object-cover shrink-0"
+                    />
+                  ) : (
+                    <div className="w-10 h-10 rounded-full bg-[#E11D48]/15 text-[#E11D48] dark:text-[#FF375F] flex items-center justify-center font-bold text-sm shrink-0">
+                      {(user.displayName || user.email || 'U').slice(0, 1).toUpperCase()}
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-[#111827] dark:text-white truncate">
+                      {user.displayName || 'Nourish Member'}
+                    </p>
+                    <p className="text-xs text-[#6B7280] dark:text-[#9CA3AF] truncate">
+                      {user.email}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={authBusy}
+                  onClick={() => void signOutUser()}
+                  className="w-full min-h-[44px] px-4 rounded-xl bg-[#F2F2F7] dark:bg-[#2C2C2E] hover:bg-slate-200/80 dark:hover:bg-[#3A3A3C] text-xs font-semibold text-[#111827] dark:text-white inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span>{authBusy ? 'Signing out...' : 'Sign Out'}</span>
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={authBusy}
+                onClick={() => void signInWithGoogle()}
+                className="w-full min-h-[46px] px-4 rounded-xl bg-[#111827] dark:bg-white hover:bg-slate-800 dark:hover:bg-slate-100 text-white dark:text-[#111827] text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                {authBusy ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Connecting...</span>
+                  </>
+                ) : (
+                  <>
+                    <Cloud className="w-4 h-4" />
+                    <span>Sign in with Google</span>
+                  </>
+                )}
+              </button>
+            )}
+
+            {authError && (
+              <p role="alert" className="text-xs font-medium text-[#DC2626] dark:text-rose-400">
+                {authError}
+              </p>
+            )}
+          </section>
+
           {/* Appearance Switcher */}
           <section
             aria-label="Appearance Theme"
@@ -425,7 +523,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 iPhone Home Screen &amp; Storage
               </h2>
               <p className="text-xs text-[#6B7280] dark:text-[#9CA3AF] mt-0.5">
-                All logs are stored privately on this device with zero sign-in required.
+                {user
+                  ? 'Logs stay cached on this device for offline access and sync privately to Firebase.'
+                  : 'Logs are saved locally on this device, or sign in above to sync across devices.'}
               </p>
             </div>
 

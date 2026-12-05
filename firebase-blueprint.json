@@ -1,0 +1,357 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Root user document storing personalized body profile, nutrition goals, and hydration reminder settings.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "profile": {
+          "type": "object",
+          "description": "User body metrics, fitness goal, onboarding state, and latest AI nutrition plan summary."
+        },
+        "goals": {
+          "type": "object",
+          "description": "Daily calorie and macronutrient targets plus active energy budget flag."
+        },
+        "waterSettings": {
+          "type": "object",
+          "description": "Hydration reminder schedule, unit preference, and daily water goal in ml."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the user account document was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the user account document was last updated."
+        }
+      },
+      "required": ["userId", "profile", "goals", "waterSettings", "createdAt", "updatedAt"]
+    },
+    "FoodEntry": {
+      "title": "FoodEntry",
+      "description": "Individual logged food or meal item for a specific date and meal slot.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Local calendar date key in YYYY-MM-DD format."
+        },
+        "mealType": {
+          "type": "string",
+          "enum": ["breakfast", "lunch", "dinner", "snacks"],
+          "description": "Meal slot category."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Food or meal display name."
+        },
+        "servingLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Human-readable serving size label."
+        },
+        "calories": {
+          "type": "number",
+          "description": "Total kilocalories (0 to 20000)."
+        },
+        "protein": {
+          "type": "number",
+          "description": "Protein in grams (0 to 1000)."
+        },
+        "carbs": {
+          "type": "number",
+          "description": "Carbohydrates in grams (0 to 2000)."
+        },
+        "fat": {
+          "type": "number",
+          "description": "Fat in grams (0 to 1000)."
+        },
+        "fiber": {
+          "type": "number",
+          "description": "Optional dietary fiber in grams (0 to 500)."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["search", "manual", "ai"],
+          "description": "Origin of the food entry."
+        },
+        "timestamp": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40,
+          "description": "ISO-8601 timestamp when the meal was logged."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "userId",
+        "date",
+        "mealType",
+        "name",
+        "servingLabel",
+        "calories",
+        "protein",
+        "carbs",
+        "fat",
+        "source",
+        "timestamp",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WaterEntry": {
+      "title": "WaterEntry",
+      "description": "Individual hydration log entry for a specific calendar day.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Local calendar date key in YYYY-MM-DD format."
+        },
+        "amountMl": {
+          "type": "number",
+          "description": "Water volume logged in milliliters (1 to 10000)."
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Short hydration drink label."
+        },
+        "timestamp": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40,
+          "description": "ISO-8601 timestamp when the drink was logged."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["userId", "date", "amountMl", "label", "timestamp", "createdAt", "updatedAt"]
+    },
+    "HealthDay": {
+      "title": "HealthDay",
+      "description": "Synced or manually entered daily Apple Health biometric summary keyed by YYYY-MM-DD.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Local calendar date key matching document ID."
+        },
+        "activeCalories": {
+          "type": "number",
+          "description": "Active energy burned in kcal (0 to 20000)."
+        },
+        "steps": {
+          "type": "number",
+          "description": "Step count (0 to 200000)."
+        },
+        "weightKg": {
+          "type": "number",
+          "description": "Body mass in kilograms (20 to 400)."
+        },
+        "restingHeartRate": {
+          "type": "number",
+          "description": "Resting heart rate in bpm (25 to 220)."
+        },
+        "sleepHours": {
+          "type": "number",
+          "description": "Hours of sleep (0 to 24)."
+        },
+        "waterSyncedMl": {
+          "type": "number",
+          "description": "Optional synced water intake in ml (0 to 20000)."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["apple_health_xml", "csv", "manual", "sample"],
+          "description": "Origin of the health day record."
+        },
+        "lastSyncedAt": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40,
+          "description": "ISO-8601 timestamp when the day record was synced or edited."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "userId",
+        "date",
+        "activeCalories",
+        "steps",
+        "weightKg",
+        "restingHeartRate",
+        "sleepHours",
+        "source",
+        "lastSyncedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FavoriteFood": {
+      "title": "FavoriteFood",
+      "description": "Saved favorite food catalog item for quick meal logging.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Food display name."
+        },
+        "servingLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Serving description."
+        },
+        "calories": {
+          "type": "number",
+          "description": "Calories per serving (0 to 20000)."
+        },
+        "protein": {
+          "type": "number",
+          "description": "Protein in grams (0 to 1000)."
+        },
+        "carbs": {
+          "type": "number",
+          "description": "Carbs in grams (0 to 2000)."
+        },
+        "fat": {
+          "type": "number",
+          "description": "Fat in grams (0 to 1000)."
+        },
+        "fiber": {
+          "type": "number",
+          "description": "Optional fiber in grams (0 to 500)."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Breakfast", "Protein", "Grains", "Produce", "Dairy", "Meals", "Snacks", "Drinks"],
+          "description": "Food catalog category."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "servingLabel",
+        "calories",
+        "protein",
+        "carbs",
+        "fat",
+        "category",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private user account root document storing body profile, daily goals, and hydration preferences."
+    },
+    "/users/{userId}/foodEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/FoodEntry" },
+      "description": "Private subcollection of logged meals and food items belonging to the user."
+    },
+    "/users/{userId}/waterEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/WaterEntry" },
+      "description": "Private subcollection of hydration logs belonging to the user."
+    },
+    "/users/{userId}/healthDays/{dateKey}": {
+      "schema": { "$ref": "#/entities/HealthDay" },
+      "description": "Private subcollection of daily Apple Health metrics keyed by YYYY-MM-DD."
+    },
+    "/users/{userId}/favorites/{favId}": {
+      "schema": { "$ref": "#/entities/FavoriteFood" },
+      "description": "Private subcollection of favorite foods saved by the user."
+    }
+  }
+}
