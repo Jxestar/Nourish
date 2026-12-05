@@ -214,20 +214,43 @@ export const LogMealSheet: React.FC<LogMealSheetProps> = ({
           mimeType: photoMime,
         }),
       });
-      const contentType = response.headers.get('content-type') || '';
-      if (!contentType.includes('application/json')) {
-        setAiError('The AI scanner endpoint did not return JSON. Please reload and try again.');
-        return;
-      }
-
-      const data = (await response.json()) as {
+      const rawText = await response.text();
+      let data: {
         error?: string;
         summary?: string;
         items?: AnalyzedMealItem[];
-      };
+      } | null = null;
+      if (rawText) {
+        try {
+          data = JSON.parse(rawText) as {
+            error?: string;
+            summary?: string;
+            items?: AnalyzedMealItem[];
+          };
+        } catch {
+          data = null;
+        }
+      }
+
+      if (!data) {
+        if (response.status === 502 || response.status === 503 || response.status === 504) {
+          setAiError(
+            `The AI scanner server is waking up (HTTP ${response.status}). Wait a few seconds and try again.`,
+          );
+        } else if (response.status === 404 || response.status === 405) {
+          setAiError(
+            `The AI scanner API was not found (HTTP ${response.status}). Make sure the app is hosted as a Node.js Web Service.`,
+          );
+        } else {
+          setAiError(
+            `The AI scanner endpoint returned an unexpected response (HTTP ${response.status}). Please try again.`,
+          );
+        }
+        return;
+      }
 
       if (!response.ok) {
-        setAiError(data.error || 'Unable to analyze this meal right now.');
+        setAiError(data.error || `Unable to analyze this meal right now (HTTP ${response.status}).`);
         return;
       }
 

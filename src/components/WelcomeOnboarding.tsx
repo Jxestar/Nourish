@@ -211,15 +211,35 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
         }),
       });
 
-      const contentType = response.headers.get('content-type') || '';
-      if (!contentType.includes('application/json')) {
-        setError('Could not read the AI plan response. Please try again.');
+      const rawText = await response.text();
+      let data: (Partial<CalculatedNutritionPlan> & {error?: string}) | null = null;
+      if (rawText) {
+        try {
+          data = JSON.parse(rawText) as Partial<CalculatedNutritionPlan> & {error?: string};
+        } catch {
+          data = null;
+        }
+      }
+
+      if (!data) {
+        if (response.status === 502 || response.status === 503 || response.status === 504) {
+          setError(
+            `The AI server is waking up (HTTP ${response.status}). Wait a few seconds and try again.`,
+          );
+        } else if (response.status === 404 || response.status === 405) {
+          setError(
+            `The AI calculator API was not found (HTTP ${response.status}). Make sure the app is hosted as a Node.js Web Service, not a Static Site.`,
+          );
+        } else {
+          setError(
+            `Could not read the AI plan response (HTTP ${response.status}). Please try again.`,
+          );
+        }
         return;
       }
 
-      const data = (await response.json()) as Partial<CalculatedNutritionPlan> & {error?: string};
       if (!response.ok) {
-        setError(data.error || 'Unable to calculate your nutrition plan right now.');
+        setError(data.error || `Unable to calculate your nutrition plan right now (HTTP ${response.status}).`);
         return;
       }
 

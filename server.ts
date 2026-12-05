@@ -496,12 +496,32 @@ async function startServer() {
     }
   });
 
+  app.all('/api/*', (_req, res) => {
+    res.status(404).json({error: 'API endpoint not found.'});
+  });
+
+  app.use(
+    (
+      err: unknown,
+      req: express.Request,
+      res: express.Response,
+      next: express.NextFunction,
+    ) => {
+      if (req.path.startsWith('/api/')) {
+        const message = err instanceof Error ? err.message : 'Unexpected server error';
+        res.status(400).json({error: message});
+        return;
+      }
+      next(err);
+    },
+  );
+
   const httpServer = createHttpServer(app);
 
   if (isProduction) {
     const distPath = path.resolve(__dirname, 'dist');
     app.use(express.static(distPath));
-    app.get('/{*splat}', (_req, res) => {
+    app.get('*', (_req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
     });
   } else {
