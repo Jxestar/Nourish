@@ -54,10 +54,10 @@ function makeId(prefix: string): string {
 function createDefaultProfile(): UserProfile {
   return {
     name: '',
-    age: 28,
+    age: 0,
     sex: 'unspecified',
-    heightCm: 173,
-    weightKg: 71,
+    heightCm: 0,
+    weightKg: 0,
     targetWeightKg: undefined,
     activityLevel: 'moderate',
     goal: 'maintain_weight',

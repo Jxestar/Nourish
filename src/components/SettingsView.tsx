@@ -314,8 +314,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   {profile.name ? `${profile.name}'s Plan` : 'Personalized Nutrition Targets'}
                 </h2>
                 <p className="text-xs text-[#6B7280] dark:text-[#9CA3AF] mt-0.5 tabular-nums">
-                  {profile.age} yrs · {profile.heightCm} cm · {profile.weightKg} kg · Goal:{' '}
-                  {GOAL_LABELS[profile.goal]}
+                  {profile.age > 0 && profile.heightCm > 0 && profile.weightKg > 0
+                    ? `${profile.age} yrs · ${profile.heightCm} cm · ${profile.weightKg} kg · `
+                    : 'No body stats entered yet · '}
+                  Goal: {GOAL_LABELS[profile.goal]}
                 </p>
               </div>
 

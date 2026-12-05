@@ -95,23 +95,46 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
   const [step, setStep] = useState<1 | 2>(1);
   const [unitSystem, setUnitSystem] = useState<'metric' | 'imperial'>('metric');
 
+  const hasSavedProfile = Boolean(
+    initialProfile.lastAiPlan ||
+      (initialProfile.onboardingCompleted &&
+        initialProfile.age > 0 &&
+        initialProfile.heightCm > 0 &&
+        initialProfile.weightKg > 0),
+  );
+
   const [name, setName] = useState(initialProfile.name);
-  const [age, setAge] = useState(String(initialProfile.age || 28));
-  const [sex, setSex] = useState<BiologicalSex>(initialProfile.sex);
+  const [age, setAge] = useState(
+    hasSavedProfile && initialProfile.age > 0 ? String(initialProfile.age) : '',
+  );
+  const [sex, setSex] = useState<BiologicalSex | ''>(hasSavedProfile ? initialProfile.sex : '');
 
   // Metric inputs
-  const [heightCm, setHeightCm] = useState(String(initialProfile.heightCm || 173));
-  const [weightKg, setWeightKg] = useState(String(initialProfile.weightKg || 71));
+  const [heightCm, setHeightCm] = useState(
+    hasSavedProfile && initialProfile.heightCm > 0 ? String(initialProfile.heightCm) : '',
+  );
+  const [weightKg, setWeightKg] = useState(
+    hasSavedProfile && initialProfile.weightKg > 0 ? String(initialProfile.weightKg) : '',
+  );
   const [targetWeightKg, setTargetWeightKg] = useState(
     initialProfile.targetWeightKg ? String(initialProfile.targetWeightKg) : '',
   );
 
   // Imperial inputs synced cleanly
-  const initialTotalInches = Math.round((initialProfile.heightCm || 173) / 2.54);
-  const [heightFt, setHeightFt] = useState(String(Math.floor(initialTotalInches / 12)));
-  const [heightIn, setHeightIn] = useState(String(initialTotalInches % 12));
+  const initialTotalInches =
+    hasSavedProfile && initialProfile.heightCm > 0
+      ? Math.round(initialProfile.heightCm / 2.54)
+      : null;
+  const [heightFt, setHeightFt] = useState(
+    initialTotalInches !== null ? String(Math.floor(initialTotalInches / 12)) : '',
+  );
+  const [heightIn, setHeightIn] = useState(
+    initialTotalInches !== null ? String(initialTotalInches % 12) : '',
+  );
   const [weightLbs, setWeightLbs] = useState(
-    String(Math.round((initialProfile.weightKg || 71) * 2.20462)),
+    hasSavedProfile && initialProfile.weightKg > 0
+      ? String(Math.round(initialProfile.weightKg * 2.20462))
+      : '',
   );
   const [targetWeightLbs, setTargetWeightLbs] = useState(
     initialProfile.targetWeightKg
@@ -129,20 +152,33 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
   const switchUnitSystem = (next: 'metric' | 'imperial') => {
     if (next === unitSystem) return;
     if (next === 'imperial') {
-      const cm = Number.parseFloat(heightCm) || 173;
-      const totalIn = Math.round(cm / 2.54);
-      setHeightFt(String(Math.floor(totalIn / 12)));
-      setHeightIn(String(totalIn % 12));
-      const kg = Number.parseFloat(weightKg) || 71;
-      setWeightLbs(String(Math.round(kg * 2.20462)));
+      const cm = Number.parseFloat(heightCm);
+      if (!Number.isNaN(cm) && cm > 0) {
+        const totalIn = Math.round(cm / 2.54);
+        setHeightFt(String(Math.floor(totalIn / 12)));
+        setHeightIn(String(totalIn % 12));
+      } else {
+        setHeightFt('');
+        setHeightIn('');
+      }
+      const kg = Number.parseFloat(weightKg);
+      setWeightLbs(!Number.isNaN(kg) && kg > 0 ? String(Math.round(kg * 2.20462)) : '');
       const tKg = Number.parseFloat(targetWeightKg);
       setTargetWeightLbs(!Number.isNaN(tKg) && tKg > 0 ? String(Math.round(tKg * 2.20462)) : '');
     } else {
-      const ft = Number.parseFloat(heightFt) || 5;
-      const inches = Number.parseFloat(heightIn) || 8;
-      setHeightCm(String(Math.round((ft * 12 + inches) * 2.54)));
-      const lbs = Number.parseFloat(weightLbs) || 156;
-      setWeightKg(String(Math.round((lbs / 2.20462) * 10) / 10));
+      const hasImperialHeight = heightFt.trim() !== '' || heightIn.trim() !== '';
+      if (hasImperialHeight) {
+        const ft = Number.parseFloat(heightFt) || 0;
+        const inches = Number.parseFloat(heightIn) || 0;
+        const totalCm = Math.round((ft * 12 + inches) * 2.54);
+        setHeightCm(totalCm > 0 ? String(totalCm) : '');
+      } else {
+        setHeightCm('');
+      }
+      const lbs = Number.parseFloat(weightLbs);
+      setWeightKg(
+        !Number.isNaN(lbs) && lbs > 0 ? String(Math.round((lbs / 2.20462) * 10) / 10) : '',
+      );
       const tLbs = Number.parseFloat(targetWeightLbs);
       setTargetWeightKg(
         !Number.isNaN(tLbs) && tLbs > 0 ? String(Math.round((tLbs / 2.20462) * 10) / 10) : '',
@@ -153,10 +189,16 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
 
   const getNormalizedMetrics = () => {
     const resolvedAge = Number.parseInt(age, 10);
+    const hasImperialHeight = heightFt.trim() !== '' || heightIn.trim() !== '';
     const resolvedHeightCm =
       unitSystem === 'metric'
         ? Number.parseFloat(heightCm)
-        : Math.round(((Number.parseFloat(heightFt) || 0) * 12 + (Number.parseFloat(heightIn) || 0)) * 2.54);
+        : hasImperialHeight
+          ? Math.round(
+              ((Number.parseFloat(heightFt) || 0) * 12 + (Number.parseFloat(heightIn) || 0)) *
+                2.54,
+            )
+          : Number.NaN;
     const resolvedWeightKg =
       unitSystem === 'metric'
         ? Number.parseFloat(weightKg)
@@ -174,6 +216,11 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
   const handleCalculatePlan = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    if (!sex) {
+      setError('Please select a gender option to calculate your plan.');
+      return;
+    }
 
     const {resolvedAge, resolvedHeightCm, resolvedWeightKg, resolvedTargetKg} =
       getNormalizedMetrics();
@@ -277,10 +324,10 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
     onComplete(
       {
         name: name.trim(),
-        age: resolvedAge || 28,
-        sex,
-        heightCm: resolvedHeightCm || 173,
-        weightKg: resolvedWeightKg || 71,
+        age: Number.isFinite(resolvedAge) ? resolvedAge : 0,
+        sex: sex || 'unspecified',
+        heightCm: Number.isFinite(resolvedHeightCm) ? resolvedHeightCm : 0,
+        weightKg: Number.isFinite(resolvedWeightKg) ? resolvedWeightKg : 0,
         targetWeightKg: resolvedTargetKg,
         activityLevel,
         goal,
@@ -428,21 +475,23 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
                       max="110"
                       value={age}
                       onChange={(e) => setAge(e.target.value)}
-                      className="mt-1.5 w-full min-h-[46px] px-3.5 rounded-xl bg-[#F2F2F7] dark:bg-[#2C2C2E] text-sm font-semibold tabular-nums text-[#111827] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#E11D48]/30"
+                      placeholder="e.g. 28"
+                      className="mt-1.5 w-full min-h-[46px] px-3.5 rounded-xl bg-[#F2F2F7] dark:bg-[#2C2C2E] text-sm font-semibold tabular-nums text-[#111827] dark:text-white placeholder:font-normal placeholder:text-[#6B7280] dark:placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#E11D48]/30"
                     />
                   </label>
                 </div>
 
-                {/* Sex selector for BMR accuracy */}
+                {/* Gender / Sex selector for BMR accuracy */}
                 <div>
                   <span className="block text-xs font-semibold text-[#374151] dark:text-[#D1D5DB] mb-1.5">
-                    Physiology (used for BMR accuracy)
+                    Gender (e.g. Female, Male — used for BMR accuracy)
                   </span>
                   <div className="grid grid-cols-3 gap-2">
                     {SEX_OPTIONS.map((opt) => (
                       <button
                         key={opt.key}
                         type="button"
+                        aria-pressed={sex === opt.key}
                         onClick={() => setSex(opt.key)}
                         className={`min-h-[44px] px-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                           sex === opt.key
@@ -470,7 +519,8 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
                         max="250"
                         value={heightCm}
                         onChange={(e) => setHeightCm(e.target.value)}
-                        className="mt-1.5 w-full min-h-[46px] px-3.5 rounded-xl bg-[#F2F2F7] dark:bg-[#2C2C2E] text-sm font-semibold tabular-nums text-[#111827] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#E11D48]/30"
+                        placeholder="e.g. 173"
+                        className="mt-1.5 w-full min-h-[46px] px-3.5 rounded-xl bg-[#F2F2F7] dark:bg-[#2C2C2E] text-sm font-semibold tabular-nums text-[#111827] dark:text-white placeholder:font-normal placeholder:text-[#6B7280] dark:placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#E11D48]/30"
                       />
                     </label>
                     <label className="block">
@@ -485,7 +535,8 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
                         step="0.1"
                         value={weightKg}
                         onChange={(e) => setWeightKg(e.target.value)}
-                        className="mt-1.5 w-full min-h-[46px] px-3.5 rounded-xl bg-[#F2F2F7] dark:bg-[#2C2C2E] text-sm font-semibold tabular-nums text-[#111827] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#E11D48]/30"
+                        placeholder="e.g. 71"
+                        className="mt-1.5 w-full min-h-[46px] px-3.5 rounded-xl bg-[#F2F2F7] dark:bg-[#2C2C2E] text-sm font-semibold tabular-nums text-[#111827] dark:text-white placeholder:font-normal placeholder:text-[#6B7280] dark:placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#E11D48]/30"
                       />
                     </label>
                     <label className="block">
@@ -499,8 +550,8 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
                         step="0.1"
                         value={targetWeightKg}
                         onChange={(e) => setTargetWeightKg(e.target.value)}
-                        placeholder="Optional"
-                        className="mt-1.5 w-full min-h-[46px] px-3.5 rounded-xl bg-[#F2F2F7] dark:bg-[#2C2C2E] text-sm font-semibold tabular-nums text-[#111827] dark:text-white placeholder:font-normal placeholder:text-[#6B7280] focus:outline-none focus:ring-2 focus:ring-[#E11D48]/30"
+                        placeholder="e.g. 68"
+                        className="mt-1.5 w-full min-h-[46px] px-3.5 rounded-xl bg-[#F2F2F7] dark:bg-[#2C2C2E] text-sm font-semibold tabular-nums text-[#111827] dark:text-white placeholder:font-normal placeholder:text-[#6B7280] dark:placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#E11D48]/30"
                       />
                     </label>
                   </div>
@@ -517,7 +568,8 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
                         max="8"
                         value={heightFt}
                         onChange={(e) => setHeightFt(e.target.value)}
-                        className="mt-1.5 w-full min-h-[46px] px-3 rounded-xl bg-[#F2F2F7] dark:bg-[#2C2C2E] text-sm font-semibold tabular-nums text-[#111827] dark:text-white"
+                        placeholder="e.g. 5"
+                        className="mt-1.5 w-full min-h-[46px] px-3 rounded-xl bg-[#F2F2F7] dark:bg-[#2C2C2E] text-sm font-semibold tabular-nums text-[#111827] dark:text-white placeholder:font-normal placeholder:text-[#6B7280] dark:placeholder:text-[#9CA3AF]"
                       />
                     </label>
                     <label className="block">
@@ -531,7 +583,8 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
                         max="11"
                         value={heightIn}
                         onChange={(e) => setHeightIn(e.target.value)}
-                        className="mt-1.5 w-full min-h-[46px] px-3 rounded-xl bg-[#F2F2F7] dark:bg-[#2C2C2E] text-sm font-semibold tabular-nums text-[#111827] dark:text-white"
+                        placeholder="e.g. 8"
+                        className="mt-1.5 w-full min-h-[46px] px-3 rounded-xl bg-[#F2F2F7] dark:bg-[#2C2C2E] text-sm font-semibold tabular-nums text-[#111827] dark:text-white placeholder:font-normal placeholder:text-[#6B7280] dark:placeholder:text-[#9CA3AF]"
                       />
                     </label>
                     <label className="block">
@@ -545,7 +598,8 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
                         max="660"
                         value={weightLbs}
                         onChange={(e) => setWeightLbs(e.target.value)}
-                        className="mt-1.5 w-full min-h-[46px] px-3 rounded-xl bg-[#F2F2F7] dark:bg-[#2C2C2E] text-sm font-semibold tabular-nums text-[#111827] dark:text-white"
+                        placeholder="e.g. 156"
+                        className="mt-1.5 w-full min-h-[46px] px-3 rounded-xl bg-[#F2F2F7] dark:bg-[#2C2C2E] text-sm font-semibold tabular-nums text-[#111827] dark:text-white placeholder:font-normal placeholder:text-[#6B7280] dark:placeholder:text-[#9CA3AF]"
                       />
                     </label>
                     <label className="block">
@@ -558,8 +612,8 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
                         max="660"
                         value={targetWeightLbs}
                         onChange={(e) => setTargetWeightLbs(e.target.value)}
-                        placeholder="Opt."
-                        className="mt-1.5 w-full min-h-[46px] px-3 rounded-xl bg-[#F2F2F7] dark:bg-[#2C2C2E] text-sm font-semibold tabular-nums text-[#111827] dark:text-white placeholder:font-normal placeholder:text-[#6B7280]"
+                        placeholder="e.g. 150"
+                        className="mt-1.5 w-full min-h-[46px] px-3 rounded-xl bg-[#F2F2F7] dark:bg-[#2C2C2E] text-sm font-semibold tabular-nums text-[#111827] dark:text-white placeholder:font-normal placeholder:text-[#6B7280] dark:placeholder:text-[#9CA3AF]"
                       />
                     </label>
                   </div>
