@@ -3,7 +3,9 @@ import {
   Activity,
   Cloud,
   Download,
+  ExternalLink,
   FileSpreadsheet,
+  Github,
   Loader2,
   LogOut,
   Moon,
@@ -615,6 +617,34 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 )}
               </div>
             </div>
+          </section>
+
+          {/* Open Source & GitHub Repository */}
+          <section
+            aria-label="Open Source Repository"
+            className="bg-white dark:bg-[#1C1C1E] rounded-3xl border border-slate-900/[0.06] dark:border-white/[0.08] p-5 sm:p-6"
+          >
+            <a
+              href="https://github.com/Jxestar/Nourish"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group min-h-[48px] flex items-center justify-between gap-3 rounded-2xl -m-1.5 p-1.5 hover:bg-[#F2F2F7]/70 dark:hover:bg-[#2C2C2E]/70 transition-colors"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-[#F2F2F7] dark:bg-[#2C2C2E] flex items-center justify-center text-[#111827] dark:text-white shrink-0">
+                  <Github className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-[#111827] dark:text-white">
+                    GitHub Repository
+                  </p>
+                  <p className="text-xs text-[#6B7280] dark:text-[#9CA3AF] truncate">
+                    github.com/Jxestar/Nourish
+                  </p>
+                </div>
+              </div>
+              <ExternalLink className="w-4 h-4 text-[#6B7280] dark:text-[#9CA3AF] group-hover:text-[#111827] dark:group-hover:text-white transition-colors shrink-0" />
+            </a>
           </section>
         </div>
       </div>
