@@ -25,8 +25,8 @@ export default defineConfig(() => {
           short_name: 'Nourish',
           description:
             'Track daily calories, macronutrients, smart water reminders, and Apple Health metrics in an installable iOS-style app.',
-          theme_color: '#F2F2F7',
-          background_color: '#F2F2F7',
+          theme_color: '#000000',
+          background_color: '#000000',
           display: 'standalone',
           start_url: '/',
           scope: '/',
